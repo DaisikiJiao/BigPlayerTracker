@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.test-tmp*/
+cache/
+out/
+*.log
+.env
+.idea/
+.vscode/
+config/asset_mappings/asset-*.json
+

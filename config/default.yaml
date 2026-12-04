@@ -1,0 +1,140 @@
+# v2：多维吸筹迹象识别。分数是证据强度，不是庄家存在概率。
+
+universe:
+  exchange: binance
+  quote: USDT
+  min_quote_volume_24h: 200000      # 24h 成交额下限（USD）
+  min_range_pct: 0.01              # 近30日高低价幅度不足1%时，模型不适用
+  max_market_cap: 1500000000        # 市值上限；市值未知时不过滤
+  max_symbols: null                 # 调试时可限制扫描数量
+  exclude_bases: [USDC, FDUSD, TUSD, DAI, USDP, BUSD, EUR, EURI, AEUR, USDE, XUSD, USD1, BFUSD, RWUSD, PAXG, WBTC, WBETH]
+  exclude_suffixes: [UP, DOWN, BULL, BEAR]
+  exclude_tags: [bStocks]           # Binance 产品标签：代币化股票/ETF 不适用吸筹模型
+
+position:            # 相对位置只加分，使用稳健分位避免单根插针扭曲区间
+  lookback_days: 365
+  max_percentile: 0.50
+
+consolidation:       # 多窗口平台；方向效率和漂移排除持续阴跌
+  min_days: 10
+  box_max_width: 0.35
+  atr_max_pct: 0.15
+  wick_tolerance: 0.15
+  score_full_days: 45
+  windows: [10, 14, 21, 30, 45, 60, 90, 120]
+  max_drift: 0.15
+  max_efficiency: 0.45
+  breakout_max: 0.12
+  breakout_min: 0.01
+
+flow:                # 主动成交方向；负值不再一票否决
+  cum_window: 30
+  z_short: 7
+  z_long: 90
+  ratio_full: 0.06
+  improvement_full: 0.04
+  min_ratio: 0.015
+
+structure:
+  recent_days: 14
+  baseline_days: 42
+  max_drop: 0.12
+  max_week_gain: 0.25
+  max_month_gain: 0.50
+  support_tolerance: 0.04
+  cmf_min: 0.08
+  passive_sell_ratio: 0.005
+  obv_min: 0.10
+  dry_supply_ratio: 0.75
+  max_location: 0.85   # 接近历史高位时，仅接受有平台依据的初步突破
+
+washout:             # R4 洗盘
+  drop_min: 0.15
+  window_days: 3
+  vol_mult: 2.0
+  vol_median_days: 30
+  recover_ratio: 0.6
+  recover_days: 10
+  post_days: 7
+  pre_window_days: 14
+  max_event_age: 45
+  min_post_days: 3
+
+concentration:       # R6 持仓集中度（仅当有持仓数据时）
+  min_rise_pp: 1.0
+  tolerance_pp: 2.0
+  compare_days: 30
+  flat_score: 0.6
+  partial_score: 0.3
+
+distribution:        # R7 出货检测（一票否决）
+  outflow_ratio: 0.15
+  window_days: 14
+  mid_percentile: 0.5
+  high_percentile: 0.70
+  upper_wick_ratio: 0.5
+  vol_mult: 2.0
+  vol_median_days: 30
+  outflow_days: 2
+  conc_drop_pp: 3.0
+
+activity:            # 附：低市值 / 长期不活跃后放量
+  small_cap_usd: 100000000
+  dormant_days: 90
+  recent_days: 7
+  spike_mult: 3.0
+
+stage:
+  early_max: 30
+  mid_max: 90
+  late_min: 180
+
+scoring:
+  threshold: 58
+  strong_threshold: 72
+  watch_threshold: 45
+  min_evidence: 2
+  weights: {flow: 20, structure: 25, absorption: 25, position: 10, concentration: 10, washout: 7, small_cap: 3}
+
+data:
+  cache_dir: cache
+  history_buffer_days: 120
+  requests_per_second: 8
+  workers: 8
+  timeout_s: 20
+  retries: 3
+  coingecko_pages: 4       # 每页 250 个币，用于市值查询
+
+market_context:
+  enabled: true
+  asset_mappings_dir: asset_mappings  # 自动确认的币种映射，路径相对于此文件
+  margin_vip_level: 0
+  flow_baseline_days: 30
+  flow_max_lag_days: 1
+  flow_min_balance_fraction: 0.005
+  borrow_min_increase_pp: 1.0
+  decision_delay_minutes: 60
+  breakout_forward_pct: 0.15
+  aliases:
+    1000BONK: BONK         # 合约代码归一化，借币利率按基础币种查询
+  assets:                 # 候选入选后用对应的链和地址查询 Nansen
+    BONK:
+      chain: solana
+      address: DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263
+    JUP:
+      chain: solana
+      address: JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN
+    JTO:
+      chain: solana
+      address: jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL
+    LINK:
+      chain: ethereum
+      address: "0x514910771AF9Ca656af840dff83E8264EcF986CA"
+
+email:
+  enabled: true
+  subject_prefix: "[庄家吸筹扫描]"
+  send_when_empty: false   # 没有命中时是否也发邮件
+  max_items: 30            # 邮件正文最多列出的币种数
+  attach_charts_top: 10    # 附带证据图的币种数（按得分排序）
+  watchlist_min_score: 45  # 仅展示模型已判定 watching 的观察项；设为 101 关闭
